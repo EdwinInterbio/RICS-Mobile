@@ -1,0 +1,48 @@
+pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+
+    repositories {
+        google()
+        mavenCentral()
+
+        ivy {
+            url "https://download.visionlabs.ru/"
+            patternLayout {
+                artifact "releases/lunaid-[artifact]-[revision].[ext]"
+            }
+            metadataSources {
+                artifact()
+            }
+            credentials {
+                username = getLocalProperty("vl.login")
+                password = getLocalProperty("vl.pass")
+            }
+        }
+    }
+}
+
+def getLocalProperty(String key, String fileName = "local.properties") {
+    def propsFile = new File(rootDir, fileName)
+    if (!propsFile.exists()) {
+        throw new GradleException("File not found: ${fileName}")
+    }
+
+    def props = new Properties()
+    propsFile.withInputStream { stream ->
+        props.load(stream)
+    }
+
+    if (!props.containsKey(key)) {
+        throw new GradleException("Key '${key}' not found in ${fileName}")
+    }
+
+    return props.getProperty(key)
+}
+
+rootProject.name = 'RICS'
+include ':app'
+includeBuild('../node_modules/@react-native/gradle-plugin')

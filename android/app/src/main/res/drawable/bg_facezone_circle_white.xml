@@ -1,0 +1,11 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <!-- background hitam transparan -->
+    <solid android:color="#1D000000" />
+
+    <!-- border putih -->
+    <stroke
+        android:width="2dp"
+        android:color="#FFFFFFFF" />
+</shape>

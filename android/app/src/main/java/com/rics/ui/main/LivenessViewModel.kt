@@ -1,0 +1,172 @@
+package com.rics.ui.main
+
+import com.rics.ui.Settings
+import android.app.Activity
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+import ru.visionlabs.sdk.lunacore.BestShot
+import ru.visionlabs.sdk.lunacore.BlinkInteraction
+import ru.visionlabs.sdk.lunacore.CloseCameraCommand
+import ru.visionlabs.sdk.lunacore.Commands
+import ru.visionlabs.sdk.lunacore.Interactions
+import ru.visionlabs.sdk.lunacore.LunaID
+import ru.visionlabs.sdk.lunacore.PitchDownInteraction
+import ru.visionlabs.sdk.lunacore.PitchUpInteraction
+import ru.visionlabs.sdk.lunacore.ShowCameraParams
+import ru.visionlabs.sdk.lunacore.StartBestShotSearchCommand
+import ru.visionlabs.sdk.lunacore.YawLeftInteraction
+import ru.visionlabs.sdk.lunacore.YawRightInteraction
+import ru.visionlabs.sdk.lunacore.borderdistances.BorderDistancesStrategy
+import com.rics.R
+
+sealed class LivenessViewState {
+    object Init : LivenessViewState()
+
+    data class Error(val message: String?) : LivenessViewState()
+
+    data class Image(val image: BestShot, val videoPath: String?) : LivenessViewState()
+
+    data class Cancelled(val videoPath: String?) : LivenessViewState()
+}
+
+class LivenessViewModel : ViewModel() {
+
+    private val mutableStateLiveData = MutableLiveData<LivenessViewState>(LivenessViewState.Init)
+    val stateLiveData: LiveData<LivenessViewState> = mutableStateLiveData
+
+
+    private var handler: Handler? = null
+    private var commands = Commands.Builder().build()
+
+    fun init(viewLifecycleOwner: LifecycleOwner) {
+        Log.d(TAG, "init() Main VM created")
+    }
+
+    override fun onCleared() {
+        Log.d(TAG, "onCleared()")
+        super.onCleared()
+    }
+
+    fun onShowCamera(activity: Activity) {
+        Log.d(TAG, "onShowCameraWithDetectionClicked()")
+        Settings.isFaceZoneVisible = false
+
+        LunaID.showCamera(
+            activity,
+            ShowCameraParams(
+                disableErrors = true,
+                borderDistanceStrategy = BorderDistancesStrategy.WithDp(bottomPaddingInDp = 20, leftPaddingInDp = 20, rightPaddingInDp = 20, topPaddingInDp = 20),
+                recordVideo = Settings.recordVideo,
+                recordingTimeMillis = 10000,
+            )
+        )
+    }
+
+    fun onShowCameraWithFrameClicked(activity: Activity) {
+        Log.d(TAG, "onShowCameraWithFrameClicked()")
+        Settings.isFaceZoneVisible = true
+        LunaID.showCamera(
+            activity,
+            ShowCameraParams(
+                disableErrors = true,
+                borderDistanceStrategy = BorderDistancesStrategy.WithViewId(R.id.faceZone),
+                recordVideo = Settings.recordVideo,
+                recordingTimeMillis = 10000
+            )
+        )
+    }
+
+    fun onShowCameraWithInteraction(activity: Activity) {
+        Log.d(TAG, "onShowCameraWithInteraction()")
+        Settings.isFaceZoneVisible = true
+        LunaID.showCamera(
+            activity,
+            ShowCameraParams(
+                disableErrors = true,
+                recordVideo = Settings.recordVideo,
+                recordingTimeMillis = 10000
+            ),
+            interactions = Interactions.Builder()
+                .addInteraction(BlinkInteraction(timeoutMs = 30_000, acceptOneEyed = true))
+                .addInteraction(
+                    YawLeftInteraction(
+                        timeoutMs = 30_000,
+                        startAngleDeg = 10,
+                        endAngleDeg = 15
+                    )
+                )
+                .addInteraction(
+                    YawRightInteraction(
+                        timeoutMs = 30_000,
+                        startAngleDeg = 10,
+                        endAngleDeg = 15
+                    )
+                )
+                .addInteraction(
+                    PitchUpInteraction(
+                        timeoutMs = 30_000,
+                        startAngleDeg = 5,
+                        endAngleDeg = 10
+                    )
+                )
+                .addInteraction(
+                    PitchDownInteraction(
+                        timeoutMs = 30_000,
+                        startAngleDeg = 5,
+                        endAngleDeg = 10
+                    )
+                )
+                .build()
+        )
+    }
+
+    fun onShowCameraWithCommands(
+        activity: Activity,
+        overrideStart: Boolean,
+        overrideClose: Boolean
+    ) {
+        Log.d(TAG, "onShowCameraWithCommands()")
+
+        Settings.commandsOverridden = true
+
+        handler?.removeCallbacksAndMessages(null)
+        handler = Handler(Looper.getMainLooper())
+
+        commands = Commands.Builder().apply {
+            if (overrideStart) override(StartBestShotSearchCommand)
+            if (overrideClose) override(CloseCameraCommand)
+        }.build()
+
+        if (commands.isStartOverridden()) {
+            setupStartDelay()
+        }
+
+        LunaID.showCamera(
+            activity,
+            ShowCameraParams(
+                disableErrors = false,
+                recordVideo = Settings.recordVideo
+            ),
+            commands = commands,
+        )
+    }
+
+    private fun setupStartDelay() {
+        val startDelayMs = 5_000L
+        handler?.postDelayed(
+            {
+                Log.d(TAG, "StartBestShotSearchCommand()")
+                LunaID.sendCommand(StartBestShotSearchCommand)
+            }, startDelayMs
+        )
+    }
+
+    companion object{
+        private const val TAG = "LivenessViewModel"
+    }
+}
